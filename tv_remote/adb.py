@@ -23,6 +23,7 @@ def run(*args: str, check: bool = True) -> subprocess.CompletedProcess:
         encoding="utf-8",
         errors="replace",
         check=check,
+        timeout=30,
     )
 
 

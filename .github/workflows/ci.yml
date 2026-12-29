@@ -1,0 +1,33 @@
+name: ci
+
+# Offline unit tests and bytecode compile. No TV, ADB, or network required.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - name: Compile
+        run: python -m compileall tv_remote scripts
+      - name: Unit tests
+        run: |
+          if python -c "import pytest" >/dev/null 2>&1; then
+            python -m pytest tests -q
+          else
+            python -m unittest discover -s tests -q
+          fi

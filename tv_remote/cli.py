@@ -87,7 +87,7 @@ def main() -> None:
             break
         action = ACTIONS.get(choice)
         if not action:
-            print("Enter 1-18 or q.")
+            print("Enter 1-19 or q.")
             continue
         label, fn = action
         try:

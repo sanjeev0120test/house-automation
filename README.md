@@ -10,7 +10,7 @@ python -m tv_remote.cli showtime           # one checked pass across the TV
 python scripts/validate_remote.py          # optional: test menu options 1–18
 ```
 
-**Requirements:** Python 3.10+, [Android platform-tools](https://developer.android.com/tools/releases/platform-tools) at `tools/platform-tools/adb`, TV and computer on the same WiFi, `config/tv.json` with your TV IP (gitignored).
+**Requirements:** Python 3.10+, [Android platform-tools](https://developer.android.com/tools/releases/platform-tools) at `tools/platform-tools/adb` (on Windows the binary is `tools/platform-tools/adb.exe`), TV and computer on the same WiFi, `config/tv.json` with your TV IP (gitignored). Hardware validation against a real TV is manual.
 
 ---
 
@@ -72,7 +72,7 @@ Read the TV IP: **Settings → Network → WiFi → [your network] → IP addres
 
 ### On your computer
 
-1. Install [Android platform-tools](https://developer.android.com/tools/releases/platform-tools) and place the `adb` binary under `tools/platform-tools/` (this path is gitignored).
+1. Install [Android platform-tools](https://developer.android.com/tools/releases/platform-tools) and place the `adb` binary under `tools/platform-tools/` (this path is gitignored). On Windows that file is `tools/platform-tools/adb.exe`.
 2. Copy the config template and set your IP:
 
 ```bash
@@ -200,7 +200,9 @@ When Skip becomes available, YouTube focuses it. Sending OK (`keyevent 23`) acti
 
 ## Validation
 
-Run the full suite (takes ~3 minutes; switches apps and plays YouTube):
+Offline unit tests (`python -m unittest discover -s tests`) do not need a TV or network. Hardware validation against a real TV is manual.
+
+Run the full hardware suite (takes ~3 minutes; switches apps and plays YouTube):
 
 ```bash
 python scripts/validate_remote.py
@@ -381,7 +383,9 @@ house-automation/
 │   └── cli.py               # numbered menu (options 1–19)
 ├── scripts/
 │   ├── check_connection.ps1 # network + ADB smoke test
-│   └── validate_remote.py   # automated test for all 18 options
+│   └── validate_remote.py   # manual hardware test for menu options
+├── tests/
+│   └── test_offline.py      # offline unit tests (no TV, no network)
 └── tools/
     └── platform-tools/      # adb binary — gitignored, install locally
 ```
