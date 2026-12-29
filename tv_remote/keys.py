@@ -16,6 +16,14 @@ OK, POWER = 23, 26
 PLAY_PAUSE, MUTE = 85, 164
 SKIP_FORWARD, APP_SWITCH = 272, 187
 
+VIDEO_ID_RE = re.compile(r'^[A-Za-z0-9_-]{11}$')
+YOUTUBE_HTML_MAX_BYTES = 2_000_000
+
+
+def _is_allowed_video_id(video_id: object) -> bool:
+    return isinstance(video_id, str) and VIDEO_ID_RE.fullmatch(video_id) is not None
+
+
 # Verified on MiTV_AXSO2 — only apps that exist on the TV are listed
 APPS = {
     "youtube": "com.google.android.youtube.tv",
@@ -116,7 +124,7 @@ def screenshot(path: str = "tv_screenshot.png") -> str:
 def _iter_video_renderers(data: object):
     if isinstance(data, dict):
         renderer = data.get("videoRenderer")
-        if isinstance(renderer, dict) and isinstance(renderer.get("videoId"), str):
+        if isinstance(renderer, dict) and _is_allowed_video_id(renderer.get("videoId")):
             yield renderer
         for value in data.values():
             yield from _iter_video_renderers(value)
@@ -173,7 +181,7 @@ def _load_youtube_search(query: str) -> tuple[object | None, str]:
             )
         },
     )
-    html = urllib.request.urlopen(request, timeout=20).read().decode(
+    html = urllib.request.urlopen(request, timeout=20).read(YOUTUBE_HTML_MAX_BYTES).decode(
         "utf-8", errors="ignore"
     )
     match = re.search(r"var ytInitialData\s*=\s*(\{.*?\});", html)
@@ -181,26 +189,39 @@ def _load_youtube_search(query: str) -> tuple[object | None, str]:
     return payload, html
 
 
+def _results_from_yt_initial_data(
+    payload: object, limit: int = 5
+) -> list[tuple[str, str]]:
+    """Parse regular videos from a ytInitialData dict, skipping invalid ids and Shorts."""
+    found: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for renderer in _iter_video_renderers(payload):
+        video_id = renderer.get("videoId")
+        if (
+            not _is_allowed_video_id(video_id)
+            or video_id in seen
+            or _is_shorts(renderer)
+        ):
+            continue
+        title = _renderer_title(renderer)
+        if not title:
+            continue
+        seen.add(video_id)
+        found.append((video_id, title))
+        if len(found) >= limit:
+            break
+    return found
+
+
 def youtube_results(query: str, limit: int = 5) -> list[tuple[str, str]]:
     """Top regular videos for a search, shorts removed, in page order."""
     payload, html = _load_youtube_search(query)
     found: list[tuple[str, str]] = []
-    seen: set[str] = set()
     if payload is not None:
-        for renderer in _iter_video_renderers(payload):
-            video_id = renderer.get("videoId")
-            if not isinstance(video_id, str) or video_id in seen or _is_shorts(renderer):
-                continue
-            title = _renderer_title(renderer)
-            if not title:
-                continue
-            seen.add(video_id)
-            found.append((video_id, title))
-            if len(found) >= limit:
-                break
+        found = _results_from_yt_initial_data(payload, limit=limit)
     if not found:
         fallback = re.search(r'"videoId"\s*:\s*"([a-zA-Z0-9_-]{11})"', html)
-        if fallback:
+        if fallback and _is_allowed_video_id(fallback.group(1)):
             found.append((fallback.group(1), query))
     if not found:
         raise RuntimeError(f"No YouTube results for: {query}")
@@ -335,6 +356,8 @@ def stop_ad_skip(join_timeout: float = 12.0) -> None:
 def open_youtube_video(video_id: str, start_seconds: int | None = None) -> None:
     """Open a YouTube video. A start time uses the youtu.be form this TV honors."""
     global _last_youtube_id
+    if not _is_allowed_video_id(video_id):
+        raise ValueError(f"Invalid YouTube video id: {video_id}")
     adb.ensure_connected()
     _last_youtube_id = video_id
     if start_seconds is not None and int(start_seconds) > 0:
