@@ -16,4 +16,6 @@ This project controls the TV over ADB on the local network. Anyone who can reach
 
 ## Merge policy
 
+The `main` ruleset requires a pull request plus `unit tests` and `secrets scan`.
 Pull requests merge only after checks succeed, including Dependabot updates. Non-security major updates stay open until those checks pass.
+Direct pushes to `main` are blocked.
