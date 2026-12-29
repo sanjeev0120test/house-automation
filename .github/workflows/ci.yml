@@ -30,9 +30,4 @@ jobs:
       - name: Compile
         run: python -m compileall tv_remote scripts
       - name: Unit tests
-        run: |
-          if python -c "import pytest" >/dev/null 2>&1; then
-            python -m pytest tests -q
-          else
-            python -m unittest discover -s tests -q
-          fi
+        run: python -m unittest discover -s tests -q
